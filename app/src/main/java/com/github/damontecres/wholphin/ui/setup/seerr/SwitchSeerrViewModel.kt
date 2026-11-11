@@ -53,7 +53,7 @@ class SwitchSeerrViewModel
                     }
                 }
             } else {
-                // No server plugin to pre-fill from: show the manual form instead of spinning forever
+                // Nothing to check so set success
                 _state.update { it.copy(loading = LoadingState.Success) }
             }
         }
