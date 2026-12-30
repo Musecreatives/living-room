@@ -91,8 +91,13 @@ class HomeShelfProvider : ContentProvider() {
                             arrayOf<Any?>(
                                 item.id.toString(),
                                 showId.toString(),
-                                if (isEpisode) item.seriesName else item.name,
-                                if (isEpisode) "Season ${item.parentIndexNumber}, Episode ${item.indexNumber}" else item.productionYear?.toString(),
+                                item.seriesName ?: item.name,
+                                when (item.type) {
+                                    BaseItemKind.EPISODE -> "Season ${item.parentIndexNumber}, Episode ${item.indexNumber}"
+                                    // Several new episodes arrive grouped as their season
+                                    BaseItemKind.SEASON -> item.name
+                                    else -> item.productionYear?.toString()
+                                },
                                 if (isEpisode) item.name else null,
                                 item.overview,
                                 minutesLeft,
