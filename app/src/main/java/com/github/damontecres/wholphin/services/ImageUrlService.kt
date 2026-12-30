@@ -64,21 +64,32 @@ class ImageUrlService
 
                 ImageType.BACKDROP,
                 -> {
-                    if (seriesId != null && (itemType == BaseItemKind.EPISODE || itemType == BaseItemKind.SEASON)) {
+                    val isChild = seriesId != null && (itemType == BaseItemKind.EPISODE || itemType == BaseItemKind.SEASON)
+                    // Living Room: many library items have no backdrop, only a landscape thumb.
+                    // Use the thumb then, rather than an empty backdrop (or a 404 for episodes).
+                    val (id, type, tag) =
+                        when {
+                            isChild && parentBackdropId != null && parentBackdropTags.isNotEmpty() ->
+                                Triple(parentBackdropId, ImageType.BACKDROP, parentBackdropTags.first())
+
+                            !isChild && backdropTags.isNotEmpty() ->
+                                Triple(itemId, ImageType.BACKDROP, backdropTags.first())
+
+                            isChild && parentThumbId != null && parentThumbTag != null ->
+                                Triple(parentThumbId, ImageType.THUMB, parentThumbTag)
+
+                            imageTags[ImageType.THUMB] != null ->
+                                Triple(itemId, ImageType.THUMB, imageTags[ImageType.THUMB])
+
+                            else -> Triple(null, null, null)
+                        }
+                    if (id != null && type != null) {
                         getItemImageUrl(
-                            itemId = seriesId,
-                            imageType = imageType,
+                            itemId = id,
+                            imageType = type,
                             fillWidth = fillWidth,
                             fillHeight = fillHeight,
-                            tag = parentBackdropTags.firstOrNull().takeIf { parentBackdropId == seriesId },
-                        )
-                    } else if (backdropTags.isNotEmpty()) {
-                        getItemImageUrl(
-                            itemId = itemId,
-                            imageType = imageType,
-                            fillWidth = fillWidth,
-                            fillHeight = fillHeight,
-                            tag = backdropTags.first(),
+                            tag = tag,
                         )
                     } else {
                         null
