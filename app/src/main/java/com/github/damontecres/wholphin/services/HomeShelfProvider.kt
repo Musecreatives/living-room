@@ -14,16 +14,19 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.sdk.api.client.extensions.imageApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
+import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.MediaType
+import org.jellyfin.sdk.model.api.request.GetLatestMediaRequest
 import org.jellyfin.sdk.model.api.request.GetResumeItemsRequest
 import timber.log.Timber
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Gives ShaddaiTV Home (the launcher) the signed-in user's Continue Watching list for its top shelf.
+ * Gives ShaddaiTV Home (the launcher) the signed-in user's Continue Watching (`/continue`) and
+ * recently added (`/latest`) lists for its top shelf.
  * Readable only by apps signed with the same key (signature permission in the manifest).
  */
 class HomeShelfProvider : ContentProvider() {
@@ -43,6 +46,7 @@ class HomeShelfProvider : ContentProvider() {
         sortOrder: String?,
     ): Cursor {
         val cursor = MatrixCursor(COLUMNS)
+        val latest = uri.lastPathSegment == "latest"
         val repo =
             EntryPointAccessors
                 .fromApplication(context!!.applicationContext, ProviderEntryPoint::class.java)
@@ -54,16 +58,30 @@ class HomeShelfProvider : ContentProvider() {
                     val userId = repo.currentUser?.id ?: return@withTimeoutOrNull
                     val api = repo.apiClient
                     val items =
-                        api.itemsApi
-                            .getResumeItems(
-                                GetResumeItemsRequest(
-                                    userId = userId,
-                                    fields = listOf(ItemFields.OVERVIEW),
-                                    limit = LIMIT,
-                                    mediaTypes = listOf(MediaType.VIDEO),
-                                    enableTotalRecordCount = false,
-                                ),
-                            ).content.items
+                        if (latest) {
+                            api.userLibraryApi
+                                .getLatestMedia(
+                                    GetLatestMediaRequest(
+                                        userId = userId,
+                                        fields = listOf(ItemFields.OVERVIEW),
+                                        includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE),
+                                        imageTypeLimit = 1,
+                                        groupItems = true,
+                                        limit = LATEST_LIMIT,
+                                    ),
+                                ).content
+                        } else {
+                            api.itemsApi
+                                .getResumeItems(
+                                    GetResumeItemsRequest(
+                                        userId = userId,
+                                        fields = listOf(ItemFields.OVERVIEW),
+                                        limit = LIMIT,
+                                        mediaTypes = listOf(MediaType.VIDEO),
+                                        enableTotalRecordCount = false,
+                                    ),
+                                ).content.items
+                        }
                     items.forEach { item ->
                         val isEpisode = item.type == BaseItemKind.EPISODE
                         val showId = item.seriesId ?: item.id
@@ -81,7 +99,13 @@ class HomeShelfProvider : ContentProvider() {
                                 item.userData?.playedPercentage?.toInt(),
                                 positionTicks / 10_000,
                                 api.imageApi.getItemImageUrl(showId, ImageType.BACKDROP, maxWidth = 1280),
-                                api.imageApi.getItemImageUrl(item.id, if (isEpisode) ImageType.PRIMARY else ImageType.BACKDROP, maxWidth = 640),
+                                // Recently added shows posters; Continue Watching shows the episode still
+                                if (latest) {
+                                    api.imageApi.getItemImageUrl(showId, ImageType.PRIMARY, maxWidth = 400)
+                                } else {
+                                    api.imageApi.getItemImageUrl(item.id, if (isEpisode) ImageType.PRIMARY else ImageType.BACKDROP, maxWidth = 640)
+                                },
+                                if (latest) "latest" else "continue",
                             ),
                         )
                     }
@@ -115,6 +139,7 @@ class HomeShelfProvider : ContentProvider() {
 
     companion object {
         private const val LIMIT = 8
+        private const val LATEST_LIMIT = 16
         private val COLUMNS =
             arrayOf(
                 "item_id",
@@ -128,6 +153,7 @@ class HomeShelfProvider : ContentProvider() {
                 "position_ms",
                 "backdrop_url",
                 "still_url",
+                "section",
             )
     }
 }

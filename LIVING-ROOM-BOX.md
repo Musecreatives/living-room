@@ -21,9 +21,9 @@ adb shell pm install-existing --user 0 com.ff.smartupdate
 adb shell pm suspend com.ff.smartupdate
 ```
 
-- The suspension makes the box show **"TV Manager isn't available. This is managed by Shell."** once per boot. That dialog is the blocked Honeygain consent screen. Press OK. Do not unsuspend it.
+- The suspension makes the box show **"TV Manager isn't available. This is managed by Shell."** every 30 minutes. That dialog is the blocked Honeygain consent screen, reopened by `ConsentForegroundService` at start-up and then every 30 minutes. Choosing Decline on the real screen (2026-12-30) did not stop it. The launcher's `PopupCloser` accessibility service now closes the dialog automatically. Do not unsuspend TV Manager.
 - Shell cannot disable its individual components (`SecurityException`), and `pm disable-user` is undone within seconds.
-- Its services (`ConsentForegroundService`, `NetflixWatcherService`) still start at boot. `adb shell am force-stop com.ff.smartupdate` stops them until the next reboot.
+- Its services (`ConsentForegroundService`, `NetflixWatcherService`) still start at boot. `adb shell am force-stop com.ff.smartupdate` stops them, and the dialog, until the next reboot.
 - Play Protect: `adb shell settings put global package_verifier_enable 1` works only until the next boot.
 - Its update server is blocked at the network level.
 
@@ -58,3 +58,4 @@ adb install -r app/build/outputs/apk/default/release/Wholphin-default-release-*-
 
 - 2026-11-28: merged Wholphin v1.1.2 (favorite seasons, subtitles kept on next episode, AV1 only reported for hardware decoders). Installed as `1.1.2-12-gdf2ba10d`.
 - 2026-11-28: confirmed that uninstalling TV Manager restarts the box. Reinstalled and suspended it.
+- 2026-12-30: found that the TV Manager dialog repeats every 30 minutes, not once per boot. The box's LAN address changed from 192.168.18.7 to 192.168.18.8. Installed ShaddaiTV 1.1.2-13 and launcher 0.3.0.
