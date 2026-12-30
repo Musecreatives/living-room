@@ -59,3 +59,4 @@ adb install -r app/build/outputs/apk/default/release/Wholphin-default-release-*-
 - 2026-11-28: merged Wholphin v1.1.2 (favorite seasons, subtitles kept on next episode, AV1 only reported for hardware decoders). Installed as `1.1.2-12-gdf2ba10d`.
 - 2026-11-28: confirmed that uninstalling TV Manager restarts the box. Reinstalled and suspended it.
 - 2026-12-30: found that the TV Manager dialog repeats every 30 minutes, not once per boot. The box's LAN address changed from 192.168.18.7 to 192.168.18.8. Installed ShaddaiTV 1.1.2-13 and launcher 0.3.0.
+- 2026-12-30: ShaddaiTV backdrops were empty for items without a backdrop image (many have only a poster and a landscape thumb). Backdrop now falls back to the thumb. Installed as 1.1.2-16.
